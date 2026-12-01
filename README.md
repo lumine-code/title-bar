@@ -9,7 +9,7 @@ Theme-aware custom title bar with integrated menu.
 - **Theme-aware colors**: derives colors from the Lumine UI variables.
 - **Keyboard menu**: hosts core's HTML application menu on Windows and Linux, activated by tapping Alt; macOS keeps its system Application Menu.
 - **Auto-hidden menu bar**: optionally hides the Windows/Linux menu bar until revealed, allowing its area to drag the window while hidden.
-- **Tile host**: lets other packages add controls near the window buttons through a service.
+- **Tile host**: lets other packages add controls near the window buttons through a service. Tiles appear when the pointer enters their strip, a tile takes keyboard focus, or the collapsed strip is opened.
 - **Collapsible controls**: folds crowded controls into one button and expands them over the title in the same row.
 
 ![Use the editor title bar and application menu with an open project.](.github/demo.png)
@@ -52,6 +52,15 @@ The custom properties the package reads are declared on `:root`, so override the
 :root {
   --title-bar-height: 40px;
   --title-bar-control-width: 42px;
+}
+```
+
+To keep tiles visible whenever their strip is open, add this rule to your `styles.css`.
+
+```css
+.title-bar .control-tiles .title-bar-item {
+  opacity: 1;
+  pointer-events: auto;
 }
 ```
 

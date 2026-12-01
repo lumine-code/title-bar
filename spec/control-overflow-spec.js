@@ -377,17 +377,22 @@ describe("Title bar control overflow", () => {
     });
   });
 
-  it("hides the normal Quick Layout strip after pointer activation without focusing its tiles", async () => {
+  it("reveals all tiles on hover and hides them after pointer activation without moving focus", async () => {
     await withQuickLayout({ width: 900, title: "Lab" }, async ({ tile, parking, editorWindow }) => {
+      const otherTile = addTiles(1)[0].getItem();
+      const fullScreen = view.controlTilesElement.querySelector(".quick-layout-full-screen");
+      const tiles = [tile, otherTile, fullScreen];
+      const allHaveOpacity = (opacity) =>
+        tiles.every((item) => getComputedStyle(item).opacity === opacity);
+      view.layout();
       expect(view.controlOverflow.collapsed).toBe(false);
       const editor = document.createElement("input");
       jasmine.attachToDOM(editor);
       editor.focus();
+      await nativeHover(parking);
+      await settled(() => allHaveOpacity("0"), "all tiles start hidden");
       await nativeHover(tile);
-      await settled(
-        () => getComputedStyle(tile).opacity === "1",
-        "the pointer reveals Quick Layout",
-      );
+      await settled(() => allHaveOpacity("1"), "the pointer reveals all tiles");
       const dispatch = spyOn(lumine.commands, "dispatch").and.returnValue(true);
       await nativePointer("mouseDown", tile);
       await nativePointer("mouseUp", tile);
@@ -395,10 +400,7 @@ describe("Title bar control overflow", () => {
       expect(document.activeElement).not.toBe(tile);
       expect(view.controlTilesElement.matches(":focus-within")).toBe(false);
       expect(view.controlTilesElement.matches(":hover")).toBe(false);
-      await settled(
-        () => getComputedStyle(tile).opacity === "0",
-        "the normal strip hides after the pointer leaves",
-      );
+      await settled(() => allHaveOpacity("0"), "all tiles hide after the pointer leaves");
       expect(
         dispatch.calls.allArgs().filter((args) => args[1] === "quick-layout:toggle-left-dock"),
       ).toEqual([[editorWindow.getElement(), "quick-layout:toggle-left-dock"]]);
@@ -427,6 +429,7 @@ describe("Title bar control overflow", () => {
     const click = jasmine.createSpy("package control click");
     explicit.addEventListener("click", click);
     explicit.focus();
+    expect(getComputedStyle(button).opacity).toBe("1");
     await nativeKey("Enter");
     await nativeKey(" ");
     expect(click).toHaveBeenCalledTimes(2);

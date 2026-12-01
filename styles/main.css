@@ -198,7 +198,8 @@
       cursor: default;
       transition:
         background-color var(--title-bar-transition-normal) ease,
-        color var(--title-bar-transition-normal) ease;
+        color var(--title-bar-transition-normal) ease,
+        opacity var(--title-bar-transition-slow) ease;
 
       svg {
         display: block;
@@ -329,6 +330,18 @@
       order: 0;
     }
   }
+}
+
+/* Keep the resting state overridable by a tile's own class in user styles. */
+:where(.title-bar .control-tiles) .title-bar-item {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.title-bar .control-tiles:is(:hover, :focus-within) .title-bar-item,
+.title-bar.controls-expanded .control-tiles .title-bar-item {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* ============================================================================

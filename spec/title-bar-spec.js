@@ -195,6 +195,7 @@ describe("Title Bar package", () => {
     const handle = controlTiles.addItem({ item: tile, priority: -1 });
 
     try {
+      tile.focus();
       const tileRect = tile.getBoundingClientRect();
       const edgeTarget = document.elementFromPoint(
         Math.floor((tileRect.left + tileRect.right) / 2),

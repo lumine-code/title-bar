@@ -122,8 +122,10 @@ describe("Title bar in full screen", () => {
         expectVisible(view.element);
         expect(view.element.getBoundingClientRect().height).toBe(originalHeight);
         expectWindowButtonsHidden(view);
-        for (const element of [view.appIcon, view.titleElement, tile]) expectVisible(element);
+        for (const element of [view.appIcon, view.titleElement]) expectVisible(element);
         expect(view.controlOverflow.collapsed).toBeFalse();
+        tile.focus();
+        expectVisible(tile);
         tile.click();
         expect(click).toHaveBeenCalledTimes(1);
         const menu = view.getMenuBar();
@@ -230,6 +232,7 @@ describe("Title bar in full screen", () => {
 
       expect(view.controlOverflow.collapsed).toBeFalse();
       expect(view.controlOverflow.button.hidden).toBeTrue();
+      tiles[0].focus();
       for (const tile of tiles) expectVisible(tile);
 
       await fixture.setFullScreen(false);

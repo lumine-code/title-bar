@@ -99,6 +99,8 @@ The package owns the window chrome on every platform. On Windows and Linux it al
 
 Tiles are inserted in priority order at the moment they are added, so a later tile still lands in the right place.
 
+Tiles appear when the pointer enters the control strip or keyboard focus moves into it. They keep their space in the strip while hidden.
+
 When the control strip would overlap the centered title, the entire strip collapses into an ellipsis button beside the window controls. Opening it reveals the original controls in the same title-bar row and fades the title until the strip closes. It scrolls horizontally if the window cannot fit the full strip, preserving the logo, application menu and window controls. Clicking outside, pressing Escape or leaving the window closes it; menus opened by a tile remain usable and handle Escape first.
 
 The host preserves each tile's focus and keyboard behavior, as the status bar does. It does not add roles, tab stops or activation handlers to package-owned elements; a package supplies any interactive semantics its controls need.
