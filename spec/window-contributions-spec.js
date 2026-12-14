@@ -68,12 +68,14 @@ describe("Title bar window contributions", () => {
     expect(editor.getElement().ownerDocument).toBe(workspace.getMainWindow().getDocument());
   });
 
-  it("activates the native logo button with Enter and Space", async () => {
+  it("enlarges the logo without a focus ring and activates it with Enter and Space", async () => {
     jasmine.useRealClock();
     const workspace = lumine.workspace;
     const workspaceElement = workspace.getMainWindow().getElement();
     jasmine.attachToDOM(workspaceElement);
     const logo = workspaceElement.querySelector("button.app-icon.icon-button");
+    const image = logo.querySelector("img");
+    image.style.transition = "none";
     const dispatch = spyOn(lumine.commands, "dispatch").and.returnValue(true);
     logo.focus();
     expect(document.activeElement).toBe(logo);
@@ -89,6 +91,9 @@ describe("Title bar window contributions", () => {
         .withContext(keyCode)
         .toEqual([[workspaceElement, "application:about"]]);
     }
+    expect(logo.matches(":focus-visible")).toBeTrue();
+    expect(getComputedStyle(logo).outlineColor).toBe("rgba(0, 0, 0, 0)");
+    expect(getComputedStyle(image).scale).toBe("1.08");
   });
 
   it("keeps the main window logo's About action", () => {

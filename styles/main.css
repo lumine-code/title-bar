@@ -79,6 +79,8 @@
   }
 
   .app-icon {
+    /* Enlarge the logo on focus without outlining the full corner target. */
+    --icon-button-focus-color: transparent;
     -webkit-app-region: no-drag;
     app-region: no-drag;
     display: flex;
