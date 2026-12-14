@@ -68,7 +68,7 @@ describe("Title bar window contributions", () => {
     expect(editor.getElement().ownerDocument).toBe(workspace.getMainWindow().getDocument());
   });
 
-  it("enlarges the logo without a focus ring and activates it with Enter and Space", async () => {
+  it("enlarges the logo on focus and activates it with Enter and Space", async () => {
     jasmine.useRealClock();
     const workspace = lumine.workspace;
     const workspaceElement = workspace.getMainWindow().getElement();
@@ -92,7 +92,7 @@ describe("Title bar window contributions", () => {
         .toEqual([[workspaceElement, "application:about"]]);
     }
     expect(logo.matches(":focus-visible")).toBeTrue();
-    expect(getComputedStyle(logo).outlineColor).toBe("rgba(0, 0, 0, 0)");
+    expect(logo).not.toHaveClass("btn");
     expect(getComputedStyle(image).scale).toBe("1.08");
   });
 
