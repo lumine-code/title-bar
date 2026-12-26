@@ -97,9 +97,9 @@ describe("Title bar in full screen", () => {
   function expectWindowButtonsHidden(view) {
     const container = view.chrome.windowButtonsElement;
     assert.equal(getComputedStyle(container).display, "none");
-    assert.ok(container.getBoundingClientRect().width === 0);
+    assert.equal(container.getBoundingClientRect().width, 0);
     for (const button of Object.values(view.windowControls)) {
-      assert.ok(button.getClientRects().length === 0);
+      assert.equal(button.getClientRects().length, 0);
     }
   }
 

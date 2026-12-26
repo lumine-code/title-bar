@@ -1,6 +1,5 @@
 const { describe, afterEach, it } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 describe("Detached title bar measurement", () => {
   let view;
 
@@ -38,12 +37,7 @@ describe("Detached title bar measurement", () => {
     assert.equal(request.mock.callCount(), 2);
     const next = request.mock.calls.at(-1);
     view.deactivate();
-    assert.ok(
-      ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-        cancel.mock.calls,
-        [next.result],
-      ),
-    );
+    globalThis.assertCalledWith(cancel, next.result);
     next.arguments[0](20);
     assert.equal(layout.mock.callCount(), 1);
     assert.equal(view.layoutFrame.pending, false);

@@ -336,7 +336,7 @@ describe("Title bar control overflow", () => {
       }
       assert.ok(intermediateFrames > 0);
       assert.equal(finished, true);
-      assert.ok(unexpectedChrome.length === 0);
+      assert.equal(unexpectedChrome.length, 0);
       expectNoChrome();
       const viewport = overflow.viewport;
       assert.ok(viewport.scrollWidth > viewport.clientWidth);
@@ -349,7 +349,7 @@ describe("Title bar control overflow", () => {
       assert.ok(viewport.scrollLeft > 0);
       await new Promise((resolve) => requestAnimationFrame(resolve));
       expectNoChrome();
-      assert.ok(unexpectedChrome.length === 0);
+      assert.equal(unexpectedChrome.length, 0);
     } finally {
       observer.disconnect();
       manager.controllers.get(witness)?.dispose();
@@ -380,9 +380,7 @@ describe("Title bar control overflow", () => {
       await nativePointer("mouseUp", tile);
       await new Promise((resolve) => requestAnimationFrame(resolve));
       assert.deepEqual(
-        dispatch.mock.calls
-          .map((call) => call.arguments)
-          .filter((args) => args[1] === "quick-layout:toggle-left-dock"),
+        globalThis.callArgs(dispatch).filter((args) => args[1] === "quick-layout:toggle-left-dock"),
         [[editorWindow.getElement(), "quick-layout:toggle-left-dock"]],
       );
       assert.equal(view.controlOverflow.expanded, true);
@@ -417,9 +415,7 @@ describe("Title bar control overflow", () => {
       assert.equal(view.controlTilesElement.matches(":hover"), false);
       await settled(() => allHaveOpacity("0"), "all tiles hide after the pointer leaves");
       assert.deepEqual(
-        dispatch.mock.calls
-          .map((call) => call.arguments)
-          .filter((args) => args[1] === "quick-layout:toggle-left-dock"),
+        globalThis.callArgs(dispatch).filter((args) => args[1] === "quick-layout:toggle-left-dock"),
         [[editorWindow.getElement(), "quick-layout:toggle-left-dock"]],
       );
     });
@@ -498,7 +494,7 @@ describe("Title bar control overflow", () => {
     assert.equal(click.mock.callCount(), 1);
   });
 
-  it("keeps a tile's popup usable and lets Escape dismiss the popup first", async () => {
+  it("keeps a tile's popup usable and lets Escape dismiss the popup first", () => {
     createView();
     const tiles = addTiles();
     view.layout();

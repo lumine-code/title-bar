@@ -42,10 +42,7 @@ describe("Title bar window contributions", () => {
     assert.equal(logo.getAttribute("aria-label"), "Attach to Main Window");
     assert.equal(logo.title, "Attach to Main Window");
     logo.querySelector("img").click();
-    assert.deepEqual(
-      attach.mock.calls.map((call) => call.arguments),
-      [[first]],
-    );
+    assert.deepEqual(globalThis.callArgs(attach), [[first]]);
     await workspace.releaseEditorWindow(second);
     assert.equal(disposed.mock.callCount(), 1);
     registration.dispose();
@@ -68,10 +65,7 @@ describe("Title bar window contributions", () => {
     assert.equal(getComputedStyle(logo).getPropertyValue("-webkit-app-region"), "no-drag");
     const attach = t.mock.method(workspace, "attachWindow");
     target.click();
-    assert.deepEqual(
-      attach.mock.calls.map((call) => call.arguments),
-      [[extra]],
-    );
+    assert.deepEqual(globalThis.callArgs(attach), [[extra]]);
     await attach.mock.calls.at(-1).result;
     assert.ok(!workspace.getWindows().includes(extra));
     assert.equal(workspace.paneForItem(editor), pane);
@@ -99,9 +93,7 @@ describe("Title bar window contributions", () => {
       }
       await new Promise((resolve) => requestAnimationFrame(resolve));
       assert.deepEqual(
-        dispatch.mock.calls
-          .map((call) => call.arguments)
-          .filter(([, command]) => command === "application:about"),
+        globalThis.callArgs(dispatch).filter(([, command]) => command === "application:about"),
         [[workspaceElement, "application:about"]],
         keyCode,
       );
@@ -118,10 +110,9 @@ describe("Title bar window contributions", () => {
     const logo = workspace.getMainWindow().getElement().querySelector(".app-icon");
     assert.equal(logo.title, "About");
     logo.querySelector("img").click();
-    assert.deepEqual(
-      dispatch.mock.calls.map((call) => call.arguments),
-      [[workspace.getMainWindow().getElement(), "application:about"]],
-    );
+    assert.deepEqual(globalThis.callArgs(dispatch), [
+      [workspace.getMainWindow().getElement(), "application:about"],
+    ]);
     assert.equal(attach.mock.callCount(), 0);
   });
 

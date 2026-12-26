@@ -1,6 +1,5 @@
 const { describe, beforeEach, it, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
-const { isDeepStrictEqual } = require("node:util");
 const { ControlTiles } = require("../../lib/control-tiles");
 const { TitleBarChrome } = require("../../lib/title-bar-chrome");
 const { Config } = require("../../lib/types");
@@ -137,7 +136,7 @@ describe("Title Bar package", () => {
           target.click();
         }
         assert.deepEqual(
-          dispatch.mock.calls.map((call) => call.arguments),
+          globalThis.callArgs(dispatch),
           iconPoints.map(() => [lumine.workspace.getElement(), "application:about"]),
         );
         const labels = Array.from(
@@ -153,7 +152,7 @@ describe("Title Bar package", () => {
         );
         const edgeLabel = edgeTarget?.closest?.(".menu-label");
 
-        assert.ok(iconRect.top === 0);
+        assert.equal(iconRect.top, 0);
         assert.equal(trailing ? iconRect.right : iconRect.left, trailing ? 800 : 0);
         const imageRect = view.appIcon.querySelector("img").getBoundingClientRect();
         assert.equal(
@@ -170,7 +169,7 @@ describe("Title Bar package", () => {
           getComputedStyle(view.appIcon).getPropertyValue("-webkit-app-region"),
           "no-drag",
         );
-        assert.ok(secondRect.top === 0);
+        assert.equal(secondRect.top, 0);
         assert.equal(edgeLabel, labels[1]);
 
         labels[0].click();
@@ -230,18 +229,8 @@ describe("Title Bar package", () => {
       lumine.config.set("title-bar.autoHide", !previousAutoHide);
       lumine.config.set("title-bar.altGivesFocus", !previousAltGivesFocus);
 
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          setAutoHide.mock.calls,
-          [!previousAutoHide],
-        ),
-      );
-      assert.ok(
-        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
-          setAltGivesFocus.mock.calls,
-          [!previousAltGivesFocus],
-        ),
-      );
+      globalThis.assertCalledWith(setAutoHide, !previousAutoHide);
+      globalThis.assertCalledWith(setAltGivesFocus, !previousAltGivesFocus);
     } finally {
       lumine.config.set("title-bar.autoHide", previousAutoHide);
       lumine.config.set("title-bar.altGivesFocus", previousAltGivesFocus);
@@ -334,7 +323,7 @@ describe("Title Bar package", () => {
 
     view.layout();
 
-    assert.ok(layout.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [192])));
+    globalThis.assertCalledWith(layout, 192);
   });
 
   it("reflows the menu on user-style gap additions, updates and removal without a theme switch", async (t) => {
@@ -513,14 +502,14 @@ describe("Title Bar package", () => {
 
       assert.equal(view.getMenuBar(), null);
       assert.equal(view.element.querySelector(".title-bar-menu-bar"), null);
-      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [32])));
+      globalThis.assertCalledWith(setSheetOffset, 32);
 
       view.setTitleBarVisible(false);
-      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [0])));
+      globalThis.assertCalledWith(setSheetOffset, 0);
 
       setSheetOffset.mock.resetCalls();
       view.deactivate();
-      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [0])));
+      globalThis.assertCalledWith(setSheetOffset, 0);
     });
 
     it("preserves the AppleActionOnDoubleClick preference", async (t) => {
@@ -550,7 +539,7 @@ describe("Title Bar package", () => {
     });
 
     it("never returns a negative width", () => {
-      assert.ok(calculateAvailableMenuWidth({ left: 400, right: 450 }, titleRect, 8, false) === 0);
+      assert.equal(calculateAvailableMenuWidth({ left: 400, right: 450 }, titleRect, 8, false), 0);
     });
 
     it("detects actual rectangle overlap", () => {
@@ -641,12 +630,12 @@ describe("Title Bar package", () => {
 
       controlTiles.destroy();
 
-      assert.ok(controlTiles.getTiles().length === 0);
+      assert.equal(controlTiles.getTiles().length, 0);
       assert.ok(!button.classList.contains("title-bar-item"));
       assert.equal(button.parentElement, null);
 
       tile.destroy();
-      assert.ok(controlTiles.getTiles().length === 0);
+      assert.equal(controlTiles.getTiles().length, 0);
     });
 
     it("does not stamp nested layout elements", () => {
