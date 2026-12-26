@@ -1,15 +1,17 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
 describe("Title Bar application-menu command targets", () => {
   let view, menuBar, editor, editorElement, otherSurface, commands, menu, bindings;
   let localTargets, workspaceTargets;
 
   beforeEach(async () => {
     await lumine.packages.activatePackage("title-bar");
-    jasmine.attachToDOM(lumine.workspace.getElement());
-    const { TitleBarView } = require("../lib/view");
-    const { Config } = require("../lib/types");
+    globalThis.attachToDOM(lumine.workspace.getElement());
+    const { TitleBarView } = require("../../lib/view");
+    const { Config } = require("../../lib/types");
     editor = await lumine.workspace.open();
     editorElement = editor.getElement();
-    expect(editorElement.isConnected).toBe(true);
+    assert.equal(editorElement.isConnected, true);
     editorElement.classList.add("title-bar-contract-editor");
     otherSurface = document.createElement("button");
     otherSurface.className = "title-bar-contract-other-surface";
@@ -53,7 +55,7 @@ describe("Title Bar application-menu command targets", () => {
     const config = new Config();
     config.autoHide = false;
     view = new TitleBarView(config, { platform: "win32" });
-    jasmine.attachToDOM(view.element);
+    globalThis.attachToDOM(view.element);
     menuBar = view.getMenuBar();
     menuBar.layout(10000);
   });
@@ -71,7 +73,7 @@ describe("Title Bar application-menu command targets", () => {
 
   function contractSubmenu(list = menuBar.popup.rootList) {
     const item = list.items.find(({ template }) => template.label === "Title Bar Target Contract");
-    expect(item).toBeDefined();
+    assert.notEqual(item, undefined);
     return menuBar.popup.openSubmenu(item, { selectFirst: true });
   }
 
@@ -86,19 +88,19 @@ describe("Title Bar application-menu command targets", () => {
       packages.element.click();
       const list = contractSubmenu();
       const [local, global, alias] = list.items;
-      expect(menuBar.element.classList).toContain("title-bar-menu-bar");
-      expect(local.enabled).toBe(surface === editorElement);
-      expect(local.keystrokeElement.textContent).toBe(surface === editorElement ? "F11" : "");
-      expect(global.enabled).toBe(true);
-      expect(alias.enabled).toBe(surface === editorElement);
+      assert.ok(menuBar.element.classList.contains("title-bar-menu-bar"));
+      assert.equal(local.enabled, surface === editorElement);
+      assert.equal(local.keystrokeElement.textContent, surface === editorElement ? "F11" : "");
+      assert.equal(global.enabled, true);
+      assert.equal(alias.enabled, surface === editorElement);
       if (surface === editorElement) local.activate();
       else global.activate();
       await Promise.resolve();
-      expect(document.activeElement).toBe(origin);
-      expect((surface === editorElement ? localTargets : workspaceTargets).at(-1)).toBe(origin);
+      assert.equal(document.activeElement, origin);
+      assert.equal((surface === editorElement ? localTargets : workspaceTargets).at(-1), origin);
     }
-    expect(localTargets.length).toBe(1);
-    expect(workspaceTargets).toEqual([otherSurface]);
+    assert.equal(localTargets.length, 1);
+    assert.deepEqual(workspaceTargets, [otherSurface]);
   });
 
   it("preserves the editor target while navigating the title-bar menu with the keyboard", async () => {
@@ -117,29 +119,29 @@ describe("Title Bar application-menu command targets", () => {
       new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
     );
     const local = menuBar.popup.lists.at(-1).items[0];
-    expect(local.enabled).toBe(true);
-    expect(local.commandTarget).toBe(origin);
+    assert.equal(local.enabled, true);
+    assert.equal(local.commandTarget, origin);
     local.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
     await Promise.resolve();
-    expect(localTargets).toEqual([origin]);
-    expect(document.activeElement).toBe(origin);
+    assert.deepEqual(localTargets, [origin]);
+    assert.equal(document.activeElement, origin);
   });
 
   it("uses the same saved target through the title-bar overflow menu", async () => {
     editorElement.focus();
     const origin = document.activeElement;
     menuBar.layout(1);
-    expect(menuBar.overflowTemplates.length).toBeGreaterThan(0);
+    assert.ok(menuBar.overflowTemplates.length > 0);
     menuBar.overflowButton.element.click();
     const packages = menuBar.popup.rootList.items.find(
       ({ template }) => template.label === "Packages",
     );
     const packageList = menuBar.popup.openSubmenu(packages);
     const local = contractSubmenu(packageList).items[0];
-    expect(local.enabled).toBe(true);
-    expect(local.commandTarget).toBe(origin);
+    assert.equal(local.enabled, true);
+    assert.equal(local.commandTarget, origin);
     local.activate();
     await Promise.resolve();
-    expect(localTargets).toEqual([origin]);
+    assert.deepEqual(localTargets, [origin]);
   });
 });

@@ -1,3 +1,12 @@
+const { describe, beforeEach, afterEach, it } = require("node:test");
+const assert = require("node:assert/strict");
+
+function isCloseTo(actual, expected, precision = 2) {
+  if (actual === null || expected === null) throw new TypeError("Expected numbers");
+  if (Math.abs(expected) === Infinity) return actual === expected;
+  const scale = 10 ** (precision + 1);
+  return Math.round(Math.abs(expected - actual) * scale) <= (10 ** -precision / 2) * scale;
+}
 const { ipcRenderer } = require("electron");
 
 async function nativePointer(type, element) {
@@ -33,7 +42,6 @@ describe("Title bar control overflow", () => {
   let popup;
 
   beforeEach(async () => {
-    jasmine.useRealClock();
     await lumine.packages.activatePackage("title-bar");
   });
 
@@ -46,8 +54,8 @@ describe("Title bar control overflow", () => {
 
   function createView({ theme = "Windows 11", platform = "win32", width = 680 } = {}) {
     // A previous lifecycle spec may have unloaded the package's modules.
-    const { TitleBarView } = require("../lib/view");
-    const { Config } = require("../lib/types");
+    const { TitleBarView } = require("../../lib/view");
+    const { Config } = require("../../lib/types");
     const config = new Config();
     config.windowControlTheme = theme;
     view = new TitleBarView(config, { platform });
@@ -61,7 +69,7 @@ describe("Title bar control overflow", () => {
     view.element.style.setProperty("--title-bar-transition-normal", "0s");
     view.element.style.setProperty("--title-bar-transition-slow", "0s");
     view.chrome.setTitle("Signal Lab project");
-    jasmine.attachToDOM(view.element);
+    globalThis.attachToDOM(view.element);
     return view;
   }
 
@@ -91,7 +99,7 @@ describe("Title bar control overflow", () => {
     let contribution;
     const parking = document.createElement("div");
     parking.style.cssText = "position:fixed;left:0;top:100px;width:20px;height:20px;z-index:100001";
-    jasmine.attachToDOM(parking);
+    globalThis.attachToDOM(parking);
 
     try {
       for (const name of packages) await lumine.packages.activatePackage(name);
@@ -108,7 +116,7 @@ describe("Title bar control overflow", () => {
       });
       view.layout();
       const tile = view.controlTilesElement.querySelector("#quick-layout-toggle-left-dock");
-      expect(tile).toExist();
+      assert.ok(tile instanceof HTMLElement);
       await exercise({ tile, parking, editorWindow });
     } finally {
       contribution?.dispose();
@@ -129,16 +137,16 @@ describe("Title bar control overflow", () => {
     ["macOS Tahoe", "win32"],
     ["macOS Tahoe", "darwin"],
   ]) {
-    it(`reveals the original controls over the title with ${theme} on ${platform}`, async () => {
+    it(`reveals the original controls over the title with ${theme} on ${platform}`, async (t) => {
       createView({ theme, platform });
       const tiles = addTiles();
       const row = view.controlTilesElement;
       const overflow = view.controlOverflow;
       view.layout();
-      expect(overflow.collapsed).toBe(true);
-      expect(overflow.button.getAttribute("aria-expanded")).toBe("false");
+      assert.equal(overflow.collapsed, true);
+      assert.equal(overflow.button.getAttribute("aria-expanded"), "false");
       const trigger = overflow.button.getBoundingClientRect();
-      const click = jasmine.createSpy("original tile click");
+      const click = t.mock.fn();
       tiles[0].getItem().addEventListener("click", click);
 
       overflow.button.click();
@@ -146,25 +154,28 @@ describe("Title bar control overflow", () => {
         () => overflow.expanded && Number(getComputedStyle(view.titleElement).opacity) === 0,
         "the expanded controls hide the title",
       );
-      expect(overflow.button.getAttribute("aria-expanded")).toBe("true");
-      expect(row.closest(".title-bar")).toBe(view.element);
-      expect(Array.from(row.children)).toEqual(tiles.map((tile) => tile.getItem()));
-      expect(overflow.button.getBoundingClientRect().left).toBeCloseTo(trigger.left, 1);
-      expect(overflow.button.getBoundingClientRect().right).toBeCloseTo(trigger.right, 1);
+      assert.equal(overflow.button.getAttribute("aria-expanded"), "true");
+      assert.equal(row.closest(".title-bar"), view.element);
+      assert.deepEqual(
+        Array.from(row.children),
+        tiles.map((tile) => tile.getItem()),
+      );
+      assert.ok(isCloseTo(overflow.button.getBoundingClientRect().left, trigger.left, 1));
+      assert.ok(isCloseTo(overflow.button.getBoundingClientRect().right, trigger.right, 1));
       const viewport = overflow.viewport.getBoundingClientRect();
       const logo = view.appIcon.getBoundingClientRect();
       const controls = view.chrome.windowButtonsElement.getBoundingClientRect();
-      expect(viewport.top).toBeLessThan(view.titleElement.getBoundingClientRect().bottom);
+      assert.ok(viewport.top < view.titleElement.getBoundingClientRect().bottom);
       if (theme === "macOS Tahoe") {
-        expect(viewport.left).toBeGreaterThanOrEqual(controls.right);
-        expect(viewport.right).toBeLessThanOrEqual(logo.left);
+        assert.ok(viewport.left >= controls.right);
+        assert.ok(viewport.right <= logo.left);
       } else {
-        expect(viewport.left).toBeGreaterThanOrEqual(logo.right);
-        expect(viewport.right).toBeLessThanOrEqual(controls.left);
+        assert.ok(viewport.left >= logo.right);
+        assert.ok(viewport.right <= controls.left);
       }
       tiles[0].getItem().click();
-      expect(click).toHaveBeenCalledTimes(1);
-      expect(overflow.expanded).toBe(true);
+      assert.equal(click.mock.callCount(), 1);
+      assert.equal(overflow.expanded, true);
 
       overflow.button.click();
       await settled(
@@ -179,16 +190,17 @@ describe("Title bar control overflow", () => {
     const tiles = addTiles();
     view.layout();
     view.controlOverflow.button.click();
-    expect(view.controlOverflow.expanded).toBe(true);
+    assert.equal(view.controlOverflow.expanded, true);
 
     view.element.style.width = "1600px";
     await settled(() => !view.controlOverflow.collapsed, "the full control strip fits again");
-    expect(view.controlOverflow.expanded).toBe(false);
-    expect(Array.from(view.controlTilesElement.children)).toEqual(
+    assert.equal(view.controlOverflow.expanded, false);
+    assert.deepEqual(
+      Array.from(view.controlTilesElement.children),
       tiles.map((tile) => tile.getItem()),
     );
-    expect(view.controlTilesElement.inert).toBe(false);
-    expect(getComputedStyle(view.controlOverflow.button).display).toBe("none");
+    assert.equal(view.controlTilesElement.inert, false);
+    assert.equal(getComputedStyle(view.controlOverflow.button).display, "none");
   });
 
   it("keeps long titles clear of the toggle without oscillating between layouts", async () => {
@@ -197,22 +209,22 @@ describe("Title bar control overflow", () => {
     view.chrome.setTitle("Signal Lab project with a long descriptive title ".repeat(8));
     view.layout();
     const overflow = view.controlOverflow;
-    expect(overflow.collapsed).toBe(true);
+    assert.equal(overflow.collapsed, true);
     const toggle = overflow.button.getBoundingClientRect();
     const title = view.titleElement.getBoundingClientRect();
-    expect(title.left).toBeGreaterThanOrEqual(toggle.right);
-    expect(title.right).toBeLessThanOrEqual(view.appIcon.getBoundingClientRect().left);
+    assert.ok(title.left >= toggle.right);
+    assert.ok(title.right <= view.appIcon.getBoundingClientRect().left);
     for (let frame = 0; frame < 5; frame++) {
       await new Promise((resolve) => requestAnimationFrame(resolve));
       view.layout();
-      expect(overflow.collapsed).toBe(true);
+      assert.equal(overflow.collapsed, true);
     }
-    expect(getComputedStyle(view.titleElement).textOverflow).toBe("ellipsis");
+    assert.equal(getComputedStyle(view.titleElement).textOverflow, "ellipsis");
   });
 
   it("preserves editor focus when the pointer toggles controls", () => {
     const editor = document.createElement("input");
-    jasmine.attachToDOM(editor);
+    globalThis.attachToDOM(editor);
     createView();
     addTiles();
     view.layout();
@@ -221,10 +233,10 @@ describe("Title bar control overflow", () => {
     for (const expanded of [true, false]) {
       const down = new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 });
       button.dispatchEvent(down);
-      expect(down.defaultPrevented).toBe(true);
+      assert.equal(down.defaultPrevented, true);
       button.dispatchEvent(new MouseEvent("click", { bubbles: true, button: 0, detail: 1 }));
-      expect(view.controlOverflow.expanded).toBe(expanded);
-      expect(document.activeElement).toBe(editor);
+      assert.equal(view.controlOverflow.expanded, expanded);
+      assert.equal(document.activeElement, editor);
     }
   });
 
@@ -232,7 +244,7 @@ describe("Title bar control overflow", () => {
     createView({ width: 900 });
     const tiles = addTiles(1);
     view.layout();
-    expect(view.controlOverflow.collapsed).toBe(false);
+    assert.equal(view.controlOverflow.collapsed, false);
     tiles.push(...addTiles(9));
     await settled(() => view.controlOverflow.collapsed, "new controls cause overflow");
     for (const tile of tiles) tile.getItem().style.width = "8px";
@@ -260,8 +272,8 @@ describe("Title bar control overflow", () => {
     );
     const before = viewport.scrollLeft;
     viewport.scrollLeft = viewport.scrollWidth;
-    expect(viewport.scrollLeft).toBeGreaterThan(before);
-    expect(view.chrome.windowButtonsElement.getBoundingClientRect().right).toBeCloseTo(420, 1);
+    assert.ok(viewport.scrollLeft > before);
+    assert.ok(isCloseTo(view.chrome.windowButtonsElement.getBoundingClientRect().right, 420, 1));
   });
 
   it("keeps shared scrollbar chrome out of the animated strip while retaining scrolling", async () => {
@@ -276,7 +288,7 @@ describe("Title bar control overflow", () => {
     const content = document.createElement("div");
     content.style.cssText = "width:400px;height:80px";
     witness.appendChild(content);
-    jasmine.attachToDOM(witness);
+    globalThis.attachToDOM(witness);
     const unexpectedChrome = [];
     const chromeSelector = ".lumine-scrollbar, .lumine-scrollbar-overlay";
     const observer = new MutationObserver((records) => {
@@ -293,9 +305,9 @@ describe("Title bar control overflow", () => {
     });
     observer.observe(overflow.slot, { childList: true, subtree: true });
     const expectNoChrome = () => {
-      expect(overflow.slot.querySelector(chromeSelector)).toBeNull();
-      expect(manager.controllers.has(overflow.viewport)).toBe(false);
-      expect(manager.controllers.has(view.controlTilesElement)).toBe(false);
+      assert.equal(overflow.slot.querySelector(chromeSelector), null);
+      assert.equal(manager.controllers.has(overflow.viewport), false);
+      assert.equal(manager.controllers.has(view.controlTilesElement), false);
     };
 
     try {
@@ -305,7 +317,7 @@ describe("Title bar control overflow", () => {
         () => manager.controllers.has(witness),
         "shared scrollbars discover a real scrollport",
       );
-      expect(witness.classList.contains("lumine-scrollport")).toBe(true);
+      assert.equal(witness.classList.contains("lumine-scrollport"), true);
       let intermediateFrames = 0;
       let finished = false;
       overflow.open();
@@ -322,22 +334,22 @@ describe("Title bar control overflow", () => {
           break;
         }
       }
-      expect(intermediateFrames).toBeGreaterThan(0);
-      expect(finished).toBe(true);
-      expect(unexpectedChrome.length).toBe(0);
+      assert.ok(intermediateFrames > 0);
+      assert.equal(finished, true);
+      assert.ok(unexpectedChrome.length === 0);
       expectNoChrome();
       const viewport = overflow.viewport;
-      expect(viewport.scrollWidth).toBeGreaterThan(viewport.clientWidth);
+      assert.ok(viewport.scrollWidth > viewport.clientWidth);
       viewport.scrollLeft = viewport.scrollWidth;
-      expect(viewport.scrollLeft).toBeGreaterThan(0);
+      assert.ok(viewport.scrollLeft > 0);
       viewport.scrollLeft = 0;
       viewport.dispatchEvent(
         new WheelEvent("wheel", { deltaY: 80, bubbles: true, cancelable: true }),
       );
-      expect(viewport.scrollLeft).toBeGreaterThan(0);
+      assert.ok(viewport.scrollLeft > 0);
       await new Promise((resolve) => requestAnimationFrame(resolve));
       expectNoChrome();
-      expect(unexpectedChrome.length).toBe(0);
+      assert.ok(unexpectedChrome.length === 0);
     } finally {
       observer.disconnect();
       manager.controllers.get(witness)?.dispose();
@@ -345,12 +357,12 @@ describe("Title bar control overflow", () => {
     }
   });
 
-  it("highlights and clicks real Quick Layout controls through native pointer input", async () => {
+  it("highlights and clicks real Quick Layout controls through native pointer input", async (t) => {
     await withQuickLayout({}, async ({ tile, parking, editorWindow }) => {
-      expect(view.controlOverflow.collapsed).toBe(true);
+      assert.equal(view.controlOverflow.collapsed, true);
       view.controlOverflow.open();
       for (const wrapper of [view.controlOverflow.slot, view.controlOverflow.viewport])
-        expect(getComputedStyle(wrapper).getPropertyValue("-webkit-app-region")).toBe("no-drag");
+        assert.equal(getComputedStyle(wrapper).getPropertyValue("-webkit-app-region"), "no-drag");
       await settled(
         () =>
           view.controlOverflow.viewport.clientWidth > 0 && getComputedStyle(tile).opacity === "1",
@@ -359,25 +371,28 @@ describe("Title bar control overflow", () => {
       await nativeHover(parking);
       const restingColor = getComputedStyle(tile).backgroundColor;
       await nativeHover(tile);
-      expect(tile.matches(":hover")).toBe(true);
-      expect(getComputedStyle(tile).backgroundColor).not.toBe(restingColor);
-      expect(getComputedStyle(tile).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-      const dispatch = spyOn(lumine.commands, "dispatch").and.returnValue(true);
+      assert.equal(tile.matches(":hover"), true);
+      assert.notEqual(getComputedStyle(tile).backgroundColor, restingColor);
+      assert.notEqual(getComputedStyle(tile).backgroundColor, "rgba(0, 0, 0, 0)");
+      const dispatch = t.mock.method(lumine.commands, "dispatch", () => true);
       const before = await editorWindow.getState();
       await nativePointer("mouseDown", tile);
       await nativePointer("mouseUp", tile);
       await new Promise((resolve) => requestAnimationFrame(resolve));
-      expect(
-        dispatch.calls.allArgs().filter((args) => args[1] === "quick-layout:toggle-left-dock"),
-      ).toEqual([[editorWindow.getElement(), "quick-layout:toggle-left-dock"]]);
-      expect(view.controlOverflow.expanded).toBe(true);
+      assert.deepEqual(
+        dispatch.mock.calls
+          .map((call) => call.arguments)
+          .filter((args) => args[1] === "quick-layout:toggle-left-dock"),
+        [[editorWindow.getElement(), "quick-layout:toggle-left-dock"]],
+      );
+      assert.equal(view.controlOverflow.expanded, true);
       const after = await editorWindow.getState();
-      expect(after.position).toEqual(before.position);
-      expect(after.size).toEqual(before.size);
+      assert.deepEqual(after.position, before.position);
+      assert.deepEqual(after.size, before.size);
     });
   });
 
-  it("reveals all tiles on hover and hides them after pointer activation without moving focus", async () => {
+  it("reveals all tiles on hover and hides them after pointer activation without moving focus", async (t) => {
     await withQuickLayout({ width: 900, title: "Lab" }, async ({ tile, parking, editorWindow }) => {
       const otherTile = addTiles(1)[0].getItem();
       const fullScreen = view.controlTilesElement.querySelector(".quick-layout-full-screen");
@@ -385,29 +400,32 @@ describe("Title bar control overflow", () => {
       const allHaveOpacity = (opacity) =>
         tiles.every((item) => getComputedStyle(item).opacity === opacity);
       view.layout();
-      expect(view.controlOverflow.collapsed).toBe(false);
+      assert.equal(view.controlOverflow.collapsed, false);
       const editor = document.createElement("input");
-      jasmine.attachToDOM(editor);
+      globalThis.attachToDOM(editor);
       editor.focus();
       await nativeHover(parking);
       await settled(() => allHaveOpacity("0"), "all tiles start hidden");
       await nativeHover(tile);
       await settled(() => allHaveOpacity("1"), "the pointer reveals all tiles");
-      const dispatch = spyOn(lumine.commands, "dispatch").and.returnValue(true);
+      const dispatch = t.mock.method(lumine.commands, "dispatch", () => true);
       await nativePointer("mouseDown", tile);
       await nativePointer("mouseUp", tile);
       await nativeHover(parking);
-      expect(document.activeElement).not.toBe(tile);
-      expect(view.controlTilesElement.matches(":focus-within")).toBe(false);
-      expect(view.controlTilesElement.matches(":hover")).toBe(false);
+      assert.notEqual(document.activeElement, tile);
+      assert.equal(view.controlTilesElement.matches(":focus-within"), false);
+      assert.equal(view.controlTilesElement.matches(":hover"), false);
       await settled(() => allHaveOpacity("0"), "all tiles hide after the pointer leaves");
-      expect(
-        dispatch.calls.allArgs().filter((args) => args[1] === "quick-layout:toggle-left-dock"),
-      ).toEqual([[editorWindow.getElement(), "quick-layout:toggle-left-dock"]]);
+      assert.deepEqual(
+        dispatch.mock.calls
+          .map((call) => call.arguments)
+          .filter((args) => args[1] === "quick-layout:toggle-left-dock"),
+        [[editorWindow.getElement(), "quick-layout:toggle-left-dock"]],
+      );
     });
   });
 
-  it("preserves package-owned native controls and explicit keyboard semantics", async () => {
+  it("preserves package-owned native controls and explicit keyboard semantics", async (t) => {
     createView({ width: 900 });
     view.chrome.setTitle("Lab");
     const explicit = document.createElement("title-bar-tile");
@@ -425,26 +443,26 @@ describe("Title bar control overflow", () => {
     const controls = [explicit, button];
     for (const item of controls) view.getControlTiles().addItem({ item });
     view.layout();
-    expect(view.controlOverflow.collapsed).toBe(false);
-    const click = jasmine.createSpy("package control click");
+    assert.equal(view.controlOverflow.collapsed, false);
+    const click = t.mock.fn();
     explicit.addEventListener("click", click);
     explicit.focus();
-    expect(getComputedStyle(button).opacity).toBe("1");
+    assert.equal(getComputedStyle(button).opacity, "1");
     await nativeKey("Enter");
     await nativeKey(" ");
-    expect(click).toHaveBeenCalledTimes(2);
-    expect(document.activeElement).toBe(explicit);
+    assert.equal(click.mock.callCount(), 2);
+    assert.equal(document.activeElement, explicit);
     button.focus();
-    expect(document.activeElement).toBe(button);
+    assert.equal(document.activeElement, button);
     view.deactivate();
     view = null;
-    expect(explicit.getAttribute("role")).toBe("button");
-    expect(explicit.getAttribute("tabindex")).toBe("0");
-    expect(button.hasAttribute("role")).toBe(false);
-    expect(button.hasAttribute("tabindex")).toBe(false);
+    assert.equal(explicit.getAttribute("role"), "button");
+    assert.equal(explicit.getAttribute("tabindex"), "0");
+    assert.equal(button.hasAttribute("role"), false);
+    assert.equal(button.hasAttribute("tabindex"), false);
   });
 
-  it("preserves native pointer focus and activation inside a compound tile", async () => {
+  it("preserves native pointer focus and activation inside a compound tile", async (t) => {
     createView({ width: 900 });
     view.chrome.setTitle("Lab");
     const item = document.createElement("title-bar-tile");
@@ -462,9 +480,9 @@ describe("Title bar control overflow", () => {
     view.getControlTiles().addItem({ item });
     view.layout();
     await settled(() => input.getBoundingClientRect().width > 0, "the compound tile is laid out");
-    expect(view.controlOverflow.collapsed).toBe(false);
-    expect(item.hasAttribute("tabindex")).toBe(false);
-    const click = jasmine.createSpy("native button click");
+    assert.equal(view.controlOverflow.collapsed, false);
+    assert.equal(item.hasAttribute("tabindex"), false);
+    const click = t.mock.fn();
     button.addEventListener("click", click);
     for (const control of [input, button]) {
       await nativeHover(control);
@@ -474,10 +492,10 @@ describe("Title bar control overflow", () => {
         () => document.activeElement === control,
         `native pointer focus reaches the ${control.localName}`,
       );
-      expect(document.activeElement).toBe(control);
+      assert.equal(document.activeElement, control);
     }
-    await settled(() => click.calls.count() === 1, "the native button click is delivered");
-    expect(click).toHaveBeenCalledTimes(1);
+    await settled(() => click.mock.callCount() === 1, "the native button click is delivered");
+    assert.equal(click.mock.callCount(), 1);
   });
 
   it("keeps a tile's popup usable and lets Escape dismiss the popup first", async () => {
@@ -495,15 +513,15 @@ describe("Title bar control overflow", () => {
     });
     const surface = popup.handle.surface;
     surface.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    expect(view.controlOverflow.expanded).toBe(true);
-    expect(popup.closed).toBe(false);
+    assert.equal(view.controlOverflow.expanded, true);
+    assert.equal(popup.closed, false);
     surface.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    expect(popup.closed).toBe(true);
-    expect(view.controlOverflow.expanded).toBe(true);
+    assert.equal(popup.closed, true);
+    assert.equal(view.controlOverflow.expanded, true);
     view.controlOverflow.button.dispatchEvent(
       new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
     );
-    expect(view.controlOverflow.expanded).toBe(false);
+    assert.equal(view.controlOverflow.expanded, false);
   });
 
   it("dismisses on an outside click and window blur", () => {
@@ -512,19 +530,19 @@ describe("Title bar control overflow", () => {
     view.layout();
     view.controlOverflow.button.click();
     document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    expect(view.controlOverflow.expanded).toBe(false);
+    assert.equal(view.controlOverflow.expanded, false);
     view.controlOverflow.button.click();
     window.dispatchEvent(new Event("blur"));
-    expect(view.controlOverflow.expanded).toBe(false);
+    assert.equal(view.controlOverflow.expanded, false);
   });
 
-  it("leaves plain tiles without added roles or tab stops throughout their lifecycle", async () => {
+  it("leaves plain tiles without added roles or tab stops throughout their lifecycle", async (t) => {
     createView();
     const tiles = addTiles(10, "title-bar-tile");
     const expectPlain = () => {
       for (const tile of tiles) {
-        expect(tile.getItem().hasAttribute("role")).toBe(false);
-        expect(tile.getItem().hasAttribute("tabindex")).toBe(false);
+        assert.equal(tile.getItem().hasAttribute("role"), false);
+        assert.equal(tile.getItem().hasAttribute("tabindex"), false);
       }
     };
     expectPlain();
@@ -532,13 +550,13 @@ describe("Title bar control overflow", () => {
     view.controlOverflow.open({ focus: true });
     await settled(() => view.controlOverflow.expanded, "the strip is revealed");
     expectPlain();
-    const click = jasmine.createSpy("plain tile click");
+    const click = t.mock.fn();
     const item = tiles[0].getItem();
     item.addEventListener("click", click);
     for (const key of ["Enter", " "]) {
       item.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
     }
-    expect(click).not.toHaveBeenCalled();
+    assert.equal(click.mock.callCount(), 0);
     tiles.push(...addTiles(1, "title-bar-tile"));
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     expectPlain();

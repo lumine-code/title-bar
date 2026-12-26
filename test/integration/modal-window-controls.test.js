@@ -1,3 +1,5 @@
+const { describe, it } = require("node:test");
+const assert = require("node:assert/strict");
 const { ipcRenderer } = require("electron");
 
 async function pointer(type, element) {
@@ -25,10 +27,9 @@ async function hover(element) {
 
 describe("Title bar window controls above modal backdrops", () => {
   for (const controlTheme of ["Default", "Windows 11", "macOS Tahoe", "GNOME"]) {
-    it(`keeps ${controlTheme} controls clickable and highlighted without dismissing the modal`, async () => {
-      jasmine.useRealClock();
+    it(`keeps ${controlTheme} controls clickable and highlighted without dismissing the modal`, async (t) => {
       const workspace = lumine.workspace.getElement();
-      jasmine.attachToDOM(workspace);
+      globalThis.attachToDOM(workspace);
       const previousStyle = workspace.getAttribute("style");
       // Exercise the real workspace above the test reporter, preserving the
       // relative layers of the title bar and its modal panel.
@@ -41,9 +42,9 @@ describe("Title bar window controls above modal backdrops", () => {
       const chrome = view.chrome;
       const previousTheme = lumine.config.get("title-bar.controlTheme");
       lumine.config.set("title-bar.controlTheme", controlTheme);
-      const minimize = spyOn(chrome.controller, "minimize");
-      const maximize = spyOn(chrome, "toggleMaximized");
-      const close = spyOn(chrome.controller, "requestClose");
+      const minimize = t.mock.method(chrome.controller, "minimize", () => {});
+      const maximize = t.mock.method(chrome, "toggleMaximized", () => {});
+      const close = t.mock.method(chrome.controller, "requestClose", () => {});
       const host = lumine.workspace.addSelectList({
         items: [{ id: "choice", name: "Choice" }],
         getItemId: (item) => item.id,
@@ -54,37 +55,37 @@ describe("Title bar window controls above modal backdrops", () => {
       try {
         await host.show();
         const panel = host.getPanel().getElement();
-        const lostFocus = jasmine.createSpy("modal lost focus");
+        const lostFocus = t.mock.fn();
         panel.addEventListener("focusout", lostFocus);
-        expect(getComputedStyle(panel, "::after").backdropFilter).toContain("blur(");
+        assert.ok(getComputedStyle(panel, "::after").backdropFilter.includes("blur("));
         for (const button of Object.values(chrome.windowControls)) {
           const rect = button.getBoundingClientRect();
           for (const y of [Math.ceil(rect.top), Math.floor(rect.top + rect.height / 2)]) {
             const target = document.elementFromPoint(Math.floor(rect.left + rect.width / 2), y);
-            expect(target?.closest("[data-window-control]")).toBe(button);
+            assert.equal(target?.closest("[data-window-control]"), button);
           }
           await hover(button);
-          expect(button.matches(":hover")).toBe(true);
+          assert.equal(button.matches(":hover"), true);
           const style = getComputedStyle(button);
           if (chrome.element.classList.contains("theme-windows-11")) {
-            expect(style.borderRadius).toBe("0px");
+            assert.equal(style.borderRadius, "0px");
           } else if (chrome.element.classList.contains("theme-gnome")) {
-            expect(style.borderRadius).toBe("50%");
+            assert.equal(style.borderRadius, "50%");
           }
           const color = chrome.element.classList.contains("theme-macos-tahoe")
             ? getComputedStyle(button, "::before").backgroundColor
             : style.backgroundColor;
-          expect(color).not.toBe("rgba(0, 0, 0, 0)");
+          assert.notEqual(color, "rgba(0, 0, 0, 0)");
           await pointer("mouseDown", button);
           await pointer("mouseUp", button);
           await new Promise((resolve) => requestAnimationFrame(resolve));
-          expect(host.isVisible()).toBe(true);
-          expect(panel.contains(document.activeElement)).toBe(true);
+          assert.equal(host.isVisible(), true);
+          assert.equal(panel.contains(document.activeElement), true);
         }
-        expect(minimize).toHaveBeenCalledTimes(1);
-        expect(maximize).toHaveBeenCalledTimes(1);
-        expect(close).toHaveBeenCalledTimes(1);
-        expect(lostFocus).not.toHaveBeenCalled();
+        assert.equal(minimize.mock.callCount(), 1);
+        assert.equal(maximize.mock.callCount(), 1);
+        assert.equal(close.mock.callCount(), 1);
+        assert.equal(lostFocus.mock.callCount(), 0);
 
         // Ordinary title-bar actions remain behind the modal backdrop.
         const icon = chrome.appIcon.getBoundingClientRect();
@@ -92,7 +93,7 @@ describe("Title bar window controls above modal backdrops", () => {
           Math.floor(icon.left + icon.width / 2),
           Math.floor(icon.top + icon.height / 2),
         );
-        expect(target).toBe(panel);
+        assert.equal(target, panel);
       } finally {
         await host.destroy();
         lumine.config.set("title-bar.controlTheme", previousTheme);

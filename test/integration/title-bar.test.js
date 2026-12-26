@@ -1,14 +1,17 @@
-const { ControlTiles } = require("../lib/control-tiles");
-const { TitleBarChrome } = require("../lib/title-bar-chrome");
-const { Config } = require("../lib/types");
-const manifest = require("../package.json");
+const { describe, beforeEach, it, afterEach } = require("node:test");
+const assert = require("node:assert/strict");
+const { isDeepStrictEqual } = require("node:util");
+const { ControlTiles } = require("../../lib/control-tiles");
+const { TitleBarChrome } = require("../../lib/title-bar-chrome");
+const { Config } = require("../../lib/types");
+const manifest = require("../../package.json");
 const {
   TitleBarView,
   calculateAvailableMenuWidth,
   rectanglesIntersect,
   resolveLaunchMode,
   resolveLaunchIconFile,
-} = require("../lib/view");
+} = require("../../lib/view");
 
 describe("Title Bar package", () => {
   let workspaceElement;
@@ -22,83 +25,84 @@ describe("Title Bar package", () => {
   it("owns the frameless window chrome", () => {
     const titleBar = workspaceElement.querySelector(".title-bar");
 
-    expect(titleBar).toExist();
-    expect(titleBar.querySelector(".app-icon")).toExist();
-    expect(titleBar.querySelector(".custom-title")).toExist();
-    expect(titleBar.querySelector(".btn-minimize")).toExist();
-    expect(titleBar.querySelector(".btn-maximize")).toExist();
-    expect(titleBar.querySelector(".btn-close")).toExist();
+    assert.ok(titleBar instanceof HTMLElement);
+    assert.ok(titleBar.querySelector(".app-icon") instanceof HTMLElement);
+    assert.ok(titleBar.querySelector(".custom-title") instanceof HTMLElement);
+    assert.ok(titleBar.querySelector(".btn-minimize") instanceof HTMLElement);
+    assert.ok(titleBar.querySelector(".btn-maximize") instanceof HTMLElement);
+    assert.ok(titleBar.querySelector(".btn-close") instanceof HTMLElement);
   });
 
   it("names window buttons for accessibility and uses native captions on Windows", () => {
     const buttons = workspaceElement.querySelectorAll(".title-bar .window-buttons button");
 
-    expect(
+    assert.equal(
       Array.from(buttons).some((button) => button.classList.contains("icon-button")),
-    ).toBeFalse();
-    expect(Array.from(buttons, (button) => button.getAttribute("aria-label"))).toEqual([
-      "Minimize window",
-      "Maximize window",
-      "Close window",
-    ]);
+      false,
+    );
+    assert.deepEqual(
+      Array.from(buttons, (button) => button.getAttribute("aria-label")),
+      ["Minimize window", "Maximize window", "Close window"],
+    );
     if (process.platform === "win32") {
-      expect(Array.from(buttons, (button) => button.title)).toEqual([
-        "Minimize",
-        "Maximize",
-        "Close",
-      ]);
+      assert.deepEqual(
+        Array.from(buttons, (button) => button.title),
+        ["Minimize", "Maximize", "Close"],
+      );
     } else {
-      for (const button of buttons) expect(button.hasAttribute("title")).toBe(false);
+      for (const button of buttons) assert.equal(button.hasAttribute("title"), false);
     }
     for (const button of buttons) {
-      expect(button.hasAttribute("data-original-title")).toBe(false);
+      assert.equal(button.hasAttribute("data-original-title"), false);
     }
   });
 
-  it("names the app icon for accessibility without attaching a tooltip", () => {
-    const addTooltip = spyOn(lumine.tooltips, "add");
+  it("names the app icon for accessibility without attaching a tooltip", (t) => {
+    const addTooltip = t.mock.method(lumine.tooltips, "add", () => {});
     const chrome = new TitleBarChrome({
       controller: { getState: async () => ({}) },
       onDidActivateAppIcon() {},
       appIconLabel: "Lumine",
     });
 
-    expect(chrome.appIcon.getAttribute("aria-label")).toBe("Lumine");
-    expect(addTooltip).not.toHaveBeenCalled();
+    assert.equal(chrome.appIcon.getAttribute("aria-label"), "Lumine");
+    assert.equal(addTooltip.mock.callCount(), 0);
     chrome.destroy();
   });
 
   it("has no menu-backend or native-title-bar configuration", () => {
-    expect(Object.keys(manifest.configSchema)).toEqual([
+    assert.deepEqual(Object.keys(manifest.configSchema), [
       "controlTheme",
       "autoHide",
       "altGivesFocus",
     ]);
-    expect(manifest.configSchema.customMenus).toBeUndefined();
-    expect(manifest.configSchema.customContextMenus).toBeUndefined();
-    expect(manifest.configSchema.autoHide).toEqual(
-      jasmine.objectContaining({ type: "boolean", default: true }),
-    );
-    expect(manifest.configSchema.altGivesFocus).toEqual(
-      jasmine.objectContaining({ type: "boolean", default: true }),
-    );
-    expect(manifest.dependencies).toBeUndefined();
+    assert.equal(manifest.configSchema.customMenus, undefined);
+    assert.equal(manifest.configSchema.customContextMenus, undefined);
+    assert.partialDeepStrictEqual(manifest.configSchema.autoHide, {
+      type: "boolean",
+      default: true,
+    });
+    assert.partialDeepStrictEqual(manifest.configSchema.altGivesFocus, {
+      type: "boolean",
+      default: true,
+    });
+    assert.equal(manifest.dependencies, undefined);
   });
 
   it("mounts core's menu bar on Windows and Linux only", () => {
     const menuBar = workspaceElement.querySelector(".title-bar-menu-bar");
 
     if (process.platform === "darwin") {
-      expect(menuBar).toBeNull();
-      expect(window.titleBar.titleBarView.getMenuBar()).toBeNull();
+      assert.equal(menuBar, null);
+      assert.equal(window.titleBar.titleBarView.getMenuBar(), null);
     } else {
-      expect(menuBar).toExist();
-      expect(menuBar).toBe(window.titleBar.titleBarView.getMenuBar().element);
+      assert.ok(menuBar instanceof HTMLElement);
+      assert.equal(menuBar, window.titleBar.titleBarView.getMenuBar().element);
     }
   });
 
   for (const controlTheme of ["Windows 11", "GNOME", "macOS Tahoe"]) {
-    it(`keeps the logo clickable at the ${controlTheme} window corner and menu at the top edge`, () => {
+    it(`keeps the logo clickable at the ${controlTheme} window corner and menu at the top edge`, (t) => {
       const config = new Config();
       config.autoHide = false;
       config.windowControlTheme = controlTheme;
@@ -110,14 +114,14 @@ describe("Title Bar package", () => {
         width: "800px",
         zIndex: "2147483647",
       });
-      jasmine.attachToDOM(view.element);
+      globalThis.attachToDOM(view.element);
       const menuBar = view.getMenuBar();
 
       try {
         const iconRect = view.appIcon.getBoundingClientRect();
         const trailing = controlTheme === "macOS Tahoe";
         const edgeX = trailing ? 799 : 0;
-        const dispatch = spyOn(lumine.commands, "dispatch").and.returnValue(true);
+        const dispatch = t.mock.method(lumine.commands, "dispatch", () => true);
         const iconPoints = [
           [edgeX, 0],
           [edgeX, Math.floor((iconRect.top + iconRect.bottom) / 2)],
@@ -129,10 +133,11 @@ describe("Title Bar package", () => {
         ];
         for (const [x, y] of iconPoints) {
           const target = document.elementFromPoint(x, y);
-          expect(target?.closest?.(".app-icon")).toBe(view.appIcon);
+          assert.equal(target?.closest?.(".app-icon"), view.appIcon);
           target.click();
         }
-        expect(dispatch.calls.allArgs()).toEqual(
+        assert.deepEqual(
+          dispatch.mock.calls.map((call) => call.arguments),
           iconPoints.map(() => [lumine.workspace.getElement(), "application:about"]),
         );
         const labels = Array.from(
@@ -140,7 +145,7 @@ describe("Title Bar package", () => {
             ".menu-label:not(.overflow-menu-label):not(.overflowed)",
           ),
         );
-        expect(labels.length).toBeGreaterThan(1);
+        assert.ok(labels.length > 1);
         const secondRect = labels[1].getBoundingClientRect();
         const edgeTarget = document.elementFromPoint(
           Math.floor((secondRect.left + secondRect.right) / 2),
@@ -148,26 +153,29 @@ describe("Title Bar package", () => {
         );
         const edgeLabel = edgeTarget?.closest?.(".menu-label");
 
-        expect(iconRect.top).toBe(0);
-        expect(trailing ? iconRect.right : iconRect.left).toBe(trailing ? 800 : 0);
+        assert.ok(iconRect.top === 0);
+        assert.equal(trailing ? iconRect.right : iconRect.left, trailing ? 800 : 0);
         const imageRect = view.appIcon.querySelector("img").getBoundingClientRect();
-        expect(trailing ? iconRect.right - imageRect.right : imageRect.left - iconRect.left).toBe(
+        assert.equal(
+          trailing ? iconRect.right - imageRect.right : imageRect.left - iconRect.left,
           8,
         );
-        expect(imageRect.width).toBe(24);
+        assert.equal(imageRect.width, 24);
         const menuRect = menuBar.element.getBoundingClientRect();
-        expect(trailing ? imageRect.left - menuRect.right : menuRect.left - imageRect.right).toBe(
+        assert.equal(
+          trailing ? imageRect.left - menuRect.right : menuRect.left - imageRect.right,
           8,
         );
-        expect(getComputedStyle(view.appIcon).getPropertyValue("-webkit-app-region")).toBe(
+        assert.equal(
+          getComputedStyle(view.appIcon).getPropertyValue("-webkit-app-region"),
           "no-drag",
         );
-        expect(secondRect.top).toBe(0);
-        expect(edgeLabel).toBe(labels[1]);
+        assert.ok(secondRect.top === 0);
+        assert.equal(edgeLabel, labels[1]);
 
         labels[0].click();
         edgeLabel.dispatchEvent(new MouseEvent("mouseenter"));
-        expect(menuBar.activeButton.element).toBe(labels[1]);
+        assert.equal(menuBar.activeButton.element, labels[1]);
       } finally {
         menuBar.blur();
         view.deactivate();
@@ -184,7 +192,7 @@ describe("Title Bar package", () => {
       width: "800px",
       zIndex: "2147483647",
     });
-    jasmine.attachToDOM(view.element);
+    globalThis.attachToDOM(view.element);
     const controlTiles = view.getControlTiles();
     const row = view.controlTilesElement;
     row.style.setProperty("--title-bar-item-bleed", "0px");
@@ -202,19 +210,19 @@ describe("Title Bar package", () => {
         0,
       );
 
-      expect(tileRect.top).toBeGreaterThan(0);
-      expect(edgeTarget?.closest?.(".title-bar-item")).toBe(tile);
+      assert.ok(tileRect.top > 0);
+      assert.equal(edgeTarget?.closest?.(".title-bar-item"), tile);
     } finally {
       handle.destroy();
       view.deactivate();
     }
   });
 
-  it("forwards menu settings to the core controller", () => {
+  it("forwards menu settings to the core controller", (t) => {
     if (process.platform === "darwin") return;
     const menuBar = window.titleBar.titleBarView.getMenuBar();
-    const setAutoHide = spyOn(menuBar, "setAutoHide").and.callThrough();
-    const setAltGivesFocus = spyOn(menuBar, "setAltGivesFocus").and.callThrough();
+    const setAutoHide = t.mock.method(menuBar, "setAutoHide");
+    const setAltGivesFocus = t.mock.method(menuBar, "setAltGivesFocus");
     const previousAutoHide = lumine.config.get("title-bar.autoHide");
     const previousAltGivesFocus = lumine.config.get("title-bar.altGivesFocus");
 
@@ -222,22 +230,32 @@ describe("Title Bar package", () => {
       lumine.config.set("title-bar.autoHide", !previousAutoHide);
       lumine.config.set("title-bar.altGivesFocus", !previousAltGivesFocus);
 
-      expect(setAutoHide).toHaveBeenCalledWith(!previousAutoHide);
-      expect(setAltGivesFocus).toHaveBeenCalledWith(!previousAltGivesFocus);
+      assert.ok(
+        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+          setAutoHide.mock.calls,
+          [!previousAutoHide],
+        ),
+      );
+      assert.ok(
+        ((calls, expected) => calls.some((call) => isDeepStrictEqual(call.arguments, expected)))(
+          setAltGivesFocus.mock.calls,
+          [!previousAltGivesFocus],
+        ),
+      );
     } finally {
       lumine.config.set("title-bar.autoHide", previousAutoHide);
       lumine.config.set("title-bar.altGivesFocus", previousAltGivesFocus);
     }
   });
 
-  it("focuses the core menu controller through title-bar:focus-menu", () => {
+  it("focuses the core menu controller through title-bar:focus-menu", (t) => {
     if (process.platform === "darwin") return;
     const menuBar = window.titleBar.titleBarView.getMenuBar();
-    const focus = spyOn(menuBar, "focus");
+    const focus = t.mock.method(menuBar, "focus", () => {});
 
     lumine.commands.dispatch(workspaceElement, "title-bar:focus-menu");
 
-    expect(focus).toHaveBeenCalled();
+    assert.ok(focus.mock.callCount() > 0);
   });
 
   it("reveals an auto-hidden menu from the app icon until the next action", () => {
@@ -246,18 +264,18 @@ describe("Title Bar package", () => {
     const menuBar = view.getMenuBar();
     view.setAutoHide(true);
     menuBar.blur();
-    expect(menuBar.element.classList).toContain("no-menu-bar");
+    assert.ok(menuBar.element.classList.contains("no-menu-bar"));
 
     view.appIcon.dispatchEvent(new MouseEvent("mouseenter"));
 
-    expect(menuBar.element.classList).not.toContain("no-menu-bar");
+    assert.ok(!menuBar.element.classList.contains("no-menu-bar"));
 
     view.appIcon.dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
-    expect(menuBar.element.classList).not.toContain("no-menu-bar");
+    assert.ok(!menuBar.element.classList.contains("no-menu-bar"));
 
     document.body.click();
 
-    expect(menuBar.element.classList).toContain("no-menu-bar");
+    assert.ok(menuBar.element.classList.contains("no-menu-bar"));
   });
 
   it("keeps an auto-hidden menu visible while its popup is open", () => {
@@ -274,11 +292,11 @@ describe("Title Bar package", () => {
     firstLabel.click();
     menuBar.element.dispatchEvent(new MouseEvent("mouseleave", { relatedTarget: document.body }));
 
-    expect(menuBar.popup).not.toBeNull();
-    expect(menuBar.element.classList).not.toContain("no-menu-bar");
+    assert.notEqual(menuBar.popup, null);
+    assert.ok(!menuBar.element.classList.contains("no-menu-bar"));
 
     menuBar.blur();
-    expect(menuBar.element.classList).toContain("no-menu-bar");
+    assert.ok(menuBar.element.classList.contains("no-menu-bar"));
   });
 
   it("makes window:toggle-menu-bar toggle auto-hide on Windows and Linux", () => {
@@ -287,81 +305,85 @@ describe("Title Bar package", () => {
 
     try {
       lumine.commands.dispatch(workspaceElement, "window:toggle-menu-bar");
-      expect(lumine.config.get("title-bar.autoHide")).toBe(!previous);
+      assert.equal(lumine.config.get("title-bar.autoHide"), !previous);
     } finally {
       lumine.config.set("title-bar.autoHide", previous);
     }
   });
 
-  it("lays out the core menu within the space before the centered title", () => {
+  it("lays out the core menu within the space before the centered title", (t) => {
     if (process.platform === "darwin") return;
     const view = window.titleBar.titleBarView;
     const menuBar = view.getMenuBar();
-    spyOn(menuBar.element, "getBoundingClientRect").and.returnValue({
+    const menuBounds = {
       left: 20,
       top: 0,
       right: 180,
       bottom: 32,
-    });
-    spyOn(view.titleElement, "getBoundingClientRect").and.returnValue({
+    };
+    t.mock.method(menuBar.element, "getBoundingClientRect", () => menuBounds);
+    const titleBounds = {
       left: 220,
       top: 0,
       right: 420,
       bottom: 32,
-    });
-    spyOn(view.getThemeManager(), "isMenuOnTrailingEdge").and.returnValue(false);
-    const layout = spyOn(menuBar, "layout");
+    };
+    t.mock.method(view.titleElement, "getBoundingClientRect", () => titleBounds);
+    t.mock.method(view.getThemeManager(), "isMenuOnTrailingEdge", () => false);
+    const layout = t.mock.method(menuBar, "layout", () => {});
 
     view.layout();
 
-    expect(layout).toHaveBeenCalledWith(192);
+    assert.ok(layout.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [192])));
   });
 
-  it("reflows the menu on user-style gap additions, updates and removal without a theme switch", async () => {
+  it("reflows the menu on user-style gap additions, updates and removal without a theme switch", async (t) => {
     if (process.platform === "darwin") return;
     const view = window.titleBar.titleBarView;
     const menuBar = view.getMenuBar();
-    jasmine.attachToDOM(workspaceElement);
-    spyOn(menuBar.element, "getBoundingClientRect").and.returnValue({
+    globalThis.attachToDOM(workspaceElement);
+    const menuBounds = {
       left: 40,
       top: 0,
       right: 700,
       bottom: 32,
-    });
-    spyOn(view.titleElement, "getBoundingClientRect").and.returnValue({
+    };
+    t.mock.method(menuBar.element, "getBoundingClientRect", () => menuBounds);
+    const titleBounds = {
       left: 360,
       top: 0,
       right: 440,
       bottom: 32,
-    });
-    spyOn(view.getThemeManager(), "isMenuOnTrailingEdge").and.returnValue(false);
-    const layout = spyOn(menuBar, "layout");
+    };
+    t.mock.method(view.titleElement, "getBoundingClientRect", () => titleBounds);
+    t.mock.method(view.getThemeManager(), "isMenuOnTrailingEdge", () => false);
+    const layout = t.mock.method(menuBar, "layout", () => {});
     const previousFontSize = view.element.style.fontSize;
     view.element.style.fontSize = "20px";
-    const themeSwitch = jasmine.createSpy("theme switch");
+    const themeSwitch = t.mock.fn();
     const subscription = lumine.themes.onDidChangeActiveThemes(themeSwitch);
     let stylesheet;
-    const hasWidth = (width) => layout.calls.mostRecent()?.args[0] === width;
+    const hasWidth = (width) => layout.mock.calls.at(-1)?.arguments[0] === width;
     try {
       view.layout();
-      expect(hasWidth(312)).toBe(true);
-      layout.calls.reset();
+      assert.equal(hasWidth(312), true);
+      layout.mock.resetCalls();
       stylesheet = lumine.styles.addStyleSheet(
         ".title-bar { --title-bar-title-gap: calc(1em + 4px); }",
         { sourcePath: "title-bar-gap-spec", priority: 2 },
       );
       await waitForFrames(() => hasWidth(296), { description: "gap addition updates menu width" });
-      layout.calls.reset();
+      layout.mock.resetCalls();
       lumine.styles.addStyleSheet(".title-bar { --title-bar-title-gap: 2em; }", {
         sourcePath: "title-bar-gap-spec",
         priority: 2,
       });
       await waitForFrames(() => hasWidth(280), { description: "gap update updates menu width" });
-      layout.calls.reset();
+      layout.mock.resetCalls();
       stylesheet.dispose();
       stylesheet = null;
       await waitForFrames(() => hasWidth(312), { description: "gap removal restores menu width" });
-      expect(themeSwitch).not.toHaveBeenCalled();
+      assert.equal(themeSwitch.mock.callCount(), 0);
     } finally {
       stylesheet?.dispose();
       subscription.dispose();
@@ -372,58 +394,58 @@ describe("Title Bar package", () => {
   it("sets intrinsic logo dimensions before styles load", () => {
     const logo = workspaceElement.querySelector(".title-bar .app-icon img");
 
-    expect(logo.getAttribute("width")).toBe("24");
-    expect(logo.getAttribute("height")).toBe("24");
+    assert.equal(logo.getAttribute("width"), "24");
+    assert.equal(logo.getAttribute("height"), "24");
   });
 
   it("uses the mode-appropriate Lumine logo", async () => {
     const logo = workspaceElement.querySelector(".title-bar .app-icon img");
 
-    expect(logo.src.replace(/\\/g, "/")).toMatch(/\/resources\/app-icons\/lumine-dev\.svg$/);
+    assert.match(logo.src.replace(/\\/g, "/"), /\/resources\/app-icons\/lumine-dev\.svg$/);
     await new Promise((resolve) => {
       if (logo.complete) return resolve();
       logo.addEventListener("load", resolve, { once: true });
       logo.addEventListener("error", resolve, { once: true });
     });
-    expect(logo.naturalWidth).toBe(128);
+    assert.equal(logo.naturalWidth, 128);
   });
 
   it("prioritizes safe, source, and dev launch modes for the logo indicator", () => {
-    expect(resolveLaunchMode({ sourceMode: true, devMode: true, safeMode: true })).toBe("safe");
-    expect(resolveLaunchMode({ sourceMode: false, devMode: false, safeMode: true })).toBe("safe");
-    expect(resolveLaunchMode({ sourceMode: true, devMode: true, safeMode: false })).toBe("source");
-    expect(resolveLaunchMode({ sourceMode: false, devMode: true, safeMode: false })).toBe("dev");
-    expect(resolveLaunchMode({ sourceMode: false, devMode: false, safeMode: false })).toBeNull();
+    assert.equal(resolveLaunchMode({ sourceMode: true, devMode: true, safeMode: true }), "safe");
+    assert.equal(resolveLaunchMode({ sourceMode: false, devMode: false, safeMode: true }), "safe");
+    assert.equal(resolveLaunchMode({ sourceMode: true, devMode: true, safeMode: false }), "source");
+    assert.equal(resolveLaunchMode({ sourceMode: false, devMode: true, safeMode: false }), "dev");
+    assert.equal(resolveLaunchMode({ sourceMode: false, devMode: false, safeMode: false }), null);
   });
 
   it("picks the icon file for each mode, safe outranking dev", () => {
-    expect(resolveLaunchIconFile({ devMode: false, safeMode: false })).toBe("lumine.svg");
-    expect(resolveLaunchIconFile({ devMode: true, safeMode: false })).toBe("lumine-dev.svg");
-    expect(resolveLaunchIconFile({ devMode: false, safeMode: true })).toBe("lumine-safe.svg");
-    expect(resolveLaunchIconFile({ devMode: true, safeMode: true })).toBe("lumine-safe.svg");
+    assert.equal(resolveLaunchIconFile({ devMode: false, safeMode: false }), "lumine.svg");
+    assert.equal(resolveLaunchIconFile({ devMode: true, safeMode: false }), "lumine-dev.svg");
+    assert.equal(resolveLaunchIconFile({ devMode: false, safeMode: true }), "lumine-safe.svg");
+    assert.equal(resolveLaunchIconFile({ devMode: true, safeMode: true }), "lumine-safe.svg");
   });
 
-  it("removes the chrome and destroys the core menu controller on deactivate", async () => {
+  it("removes the chrome and destroys the core menu controller on deactivate", async (t) => {
     const menuBar = window.titleBar.titleBarView.getMenuBar();
-    const destroy = menuBar ? spyOn(menuBar, "destroy").and.callThrough() : null;
+    const destroy = menuBar ? t.mock.method(menuBar, "destroy") : null;
 
     await Promise.resolve(lumine.packages.deactivatePackage("title-bar"));
 
-    expect(workspaceElement.querySelector(".title-bar")).toBeNull();
-    if (destroy) expect(destroy).toHaveBeenCalled();
+    assert.equal(workspaceElement.querySelector(".title-bar"), null);
+    if (destroy) assert.ok(destroy.mock.callCount() > 0);
   });
 
   it("puts the title bar back when the package is activated again", async () => {
     await Promise.resolve(lumine.packages.deactivatePackage("title-bar"));
     await lumine.packages.activatePackage("title-bar");
 
-    expect(workspaceElement.querySelectorAll(".title-bar").length).toBe(1);
+    assert.equal(workspaceElement.querySelectorAll(".title-bar").length, 1);
   });
 
   it("provides the control-tile collection", () => {
     const service = pack.mainModule.provideTitleBar().forWindow(lumine.workspace.getMainWindow());
 
-    expect(service).toBe(window.titleBar.titleBarView.getControlTiles());
+    assert.equal(service, window.titleBar.titleBarView.getControlTiles());
   });
 
   it("publishes control tiles before the deferred chrome mount", async () => {
@@ -435,7 +457,7 @@ describe("Title Bar package", () => {
       service = value.forWindow(lumine.workspace.getMainWindow());
     });
 
-    expect(service).toBeDefined();
+    assert.notEqual(service, undefined);
     if (!service) {
       subscription.dispose();
       await activation;
@@ -444,11 +466,14 @@ describe("Title Bar package", () => {
 
     const button = document.createElement("title-bar-tile");
     const tile = service.addItem({ item: button, priority: 10 });
-    expect(button.isConnected).toBe(false);
+    assert.equal(button.isConnected, false);
 
     await activation;
 
-    expect(workspaceElement.querySelector(".title-bar .control-tiles title-bar-tile")).toBe(button);
+    assert.equal(
+      workspaceElement.querySelector(".title-bar .control-tiles title-bar-tile"),
+      button,
+    );
     tile.destroy();
     subscription.dispose();
   });
@@ -470,46 +495,47 @@ describe("Title Bar package", () => {
       installedSetSheetOffset = false;
     });
 
-    it("keeps the application menu native and tracks the HTML chrome height for sheets", () => {
-      const setSheetOffset = spyOn(lumine.window, "setSheetOffset");
+    it("keeps the application menu native and tracks the HTML chrome height for sheets", (t) => {
+      const setSheetOffset = t.mock.method(lumine.window, "setSheetOffset", () => {});
       const view = new TitleBarView(new Config(), { platform: "darwin" });
-      spyOn(view.element, "getBoundingClientRect").and.returnValue({
+      const barBounds = {
         left: 0,
         top: 4,
         right: 800,
         bottom: 36,
         width: 800,
         height: 32,
-      });
-      setSheetOffset.calls.reset();
+      };
+      t.mock.method(view.element, "getBoundingClientRect", () => barBounds);
+      setSheetOffset.mock.resetCalls();
 
       view.updateSheetOffset({ force: true });
 
-      expect(view.getMenuBar()).toBeNull();
-      expect(view.element.querySelector(".title-bar-menu-bar")).toBeNull();
-      expect(setSheetOffset).toHaveBeenCalledWith(32);
+      assert.equal(view.getMenuBar(), null);
+      assert.equal(view.element.querySelector(".title-bar-menu-bar"), null);
+      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [32])));
 
       view.setTitleBarVisible(false);
-      expect(setSheetOffset).toHaveBeenCalledWith(0);
+      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [0])));
 
-      setSheetOffset.calls.reset();
+      setSheetOffset.mock.resetCalls();
       view.deactivate();
-      expect(setSheetOffset).toHaveBeenCalledWith(0);
+      assert.ok(setSheetOffset.mock.calls.some((call) => isDeepStrictEqual(call.arguments, [0])));
     });
 
-    it("preserves the AppleActionOnDoubleClick preference", async () => {
+    it("preserves the AppleActionOnDoubleClick preference", async (t) => {
       const controller = {
         getState: async () => ({ fullscreen: false, maximized: false, visible: true }),
         getDoubleClickAction: async () => "Minimize",
-        minimize: jasmine.createSpy("minimize"),
-        maximize: jasmine.createSpy("maximize"),
+        minimize: t.mock.fn(),
+        maximize: t.mock.fn(),
       };
       const chrome = new TitleBarChrome({ controller, platform: "darwin" });
 
       await chrome.didDoubleClick({ target: chrome.titleElement });
 
-      expect(controller.minimize).toHaveBeenCalled();
-      expect(controller.maximize).not.toHaveBeenCalled();
+      assert.ok(controller.minimize.mock.callCount() > 0);
+      assert.equal(controller.maximize.mock.callCount(), 0);
       chrome.destroy();
     });
   });
@@ -519,27 +545,29 @@ describe("Title Bar package", () => {
     const titleRect = { left: 300, right: 500 };
 
     it("measures from the menu's anchored edge", () => {
-      expect(calculateAvailableMenuWidth(menuRect, titleRect, 8, false)).toBe(272);
-      expect(calculateAvailableMenuWidth(menuRect, titleRect, 8, true)).toBe(272);
+      assert.equal(calculateAvailableMenuWidth(menuRect, titleRect, 8, false), 272);
+      assert.equal(calculateAvailableMenuWidth(menuRect, titleRect, 8, true), 272);
     });
 
     it("never returns a negative width", () => {
-      expect(calculateAvailableMenuWidth({ left: 400, right: 450 }, titleRect, 8, false)).toBe(0);
+      assert.ok(calculateAvailableMenuWidth({ left: 400, right: 450 }, titleRect, 8, false) === 0);
     });
 
     it("detects actual rectangle overlap", () => {
-      expect(
+      assert.equal(
         rectanglesIntersect(
           { left: 0, right: 20, top: 0, bottom: 20 },
           { left: 10, right: 30, top: 10, bottom: 30 },
         ),
-      ).toBe(true);
-      expect(
+        true,
+      );
+      assert.equal(
         rectanglesIntersect(
           { left: 0, right: 10, top: 0, bottom: 10 },
           { left: 10, right: 20, top: 0, bottom: 10 },
         ),
-      ).toBe(false);
+        false,
+      );
     });
   });
 
@@ -556,15 +584,15 @@ describe("Title Bar package", () => {
       controlTiles.addItem({ item: last, priority: 20 });
       controlTiles.addItem({ item: first, priority: 10 });
 
-      expect(controlTiles.element.children[0]).toBe(first);
-      expect(controlTiles.element.children[1]).toBe(last);
+      assert.equal(controlTiles.element.children[0], first);
+      assert.equal(controlTiles.element.children[1], last);
     });
 
     it("stamps the tile class on a hosted element", () => {
       const button = document.createElement("button");
       controlTiles.addItem({ item: button, priority: 10 });
 
-      expect(button.classList).toContain("title-bar-item");
+      assert.ok(button.classList.contains("title-bar-item"));
     });
 
     it("removes the class when the tile is destroyed", () => {
@@ -572,7 +600,7 @@ describe("Title Bar package", () => {
       const tile = controlTiles.addItem({ item: button, priority: 10 });
       tile.destroy();
 
-      expect(button.classList).not.toContain("title-bar-item");
+      assert.ok(!button.classList.contains("title-bar-item"));
     });
 
     it("stamps a group's tiles rather than the group", () => {
@@ -583,13 +611,13 @@ describe("Title Bar package", () => {
 
       const tile = controlTiles.addItem({ item: group, priority: 10 });
 
-      expect(group.classList).not.toContain("title-bar-item");
-      expect(first.classList).toContain("title-bar-item");
-      expect(second.classList).toContain("title-bar-item");
+      assert.ok(!group.classList.contains("title-bar-item"));
+      assert.ok(first.classList.contains("title-bar-item"));
+      assert.ok(second.classList.contains("title-bar-item"));
 
       tile.destroy();
-      expect(first.classList).not.toContain("title-bar-item");
-      expect(second.classList).not.toContain("title-bar-item");
+      assert.ok(!first.classList.contains("title-bar-item"));
+      assert.ok(!second.classList.contains("title-bar-item"));
     });
 
     it("leaves the other tiles alone when one is destroyed twice", () => {
@@ -602,9 +630,9 @@ describe("Title Bar package", () => {
       firstTile.destroy();
 
       const remaining = controlTiles.getTiles();
-      expect(remaining.length).toBe(1);
-      expect(remaining[0].getItem()).toBe(second);
-      expect(second.classList).toContain("title-bar-item");
+      assert.equal(remaining.length, 1);
+      assert.equal(remaining[0].getItem(), second);
+      assert.ok(second.classList.contains("title-bar-item"));
     });
 
     it("destroys every tile it holds", () => {
@@ -613,12 +641,12 @@ describe("Title Bar package", () => {
 
       controlTiles.destroy();
 
-      expect(controlTiles.getTiles().length).toBe(0);
-      expect(button.classList).not.toContain("title-bar-item");
-      expect(button.parentElement).toBeNull();
+      assert.ok(controlTiles.getTiles().length === 0);
+      assert.ok(!button.classList.contains("title-bar-item"));
+      assert.equal(button.parentElement, null);
 
       tile.destroy();
-      expect(controlTiles.getTiles().length).toBe(0);
+      assert.ok(controlTiles.getTiles().length === 0);
     });
 
     it("does not stamp nested layout elements", () => {
@@ -629,8 +657,8 @@ describe("Title Bar package", () => {
 
       controlTiles.addItem({ item: button, priority: 10 });
 
-      expect(button.classList).toContain("title-bar-item");
-      expect(inner.classList).not.toContain("title-bar-item");
+      assert.ok(button.classList.contains("title-bar-item"));
+      assert.ok(!inner.classList.contains("title-bar-item"));
     });
   });
 });
