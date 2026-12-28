@@ -276,6 +276,94 @@ describe("Title bar control overflow", () => {
     assert.ok(isCloseTo(view.chrome.windowButtonsElement.getBoundingClientRect().right, 420, 1));
   });
 
+  async function scrollableStrip() {
+    createView({ width: 420 });
+    const tile = addTiles(30)[0].getItem();
+    view.layout();
+    view.controlOverflow.open();
+    const viewport = view.controlOverflow.viewport;
+    viewport.style.lineHeight = "24px";
+    await settled(
+      () => viewport.clientWidth > 0 && viewport.scrollWidth > 2 * viewport.clientWidth,
+      "the expanded strip has at least one full page of overflow",
+    );
+    const wheel = (options) => {
+      const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...options });
+      tile.dispatchEvent(event);
+      return event;
+    };
+    return { viewport, tile, wheel };
+  }
+
+  it("uses the dominant axis and resolves wheel lines and pages horizontally", async () => {
+    const { viewport, wheel } = await scrollableStrip();
+    for (const [options, distance] of [
+      [{ deltaX: 4, deltaY: 16 }, 16],
+      [{ deltaX: 31, deltaY: -12 }, 31],
+      [{ shiftKey: true, deltaY: 18 }, 18],
+      [{ deltaMode: WheelEvent.DOM_DELTA_LINE, deltaY: 2 }, 48],
+      [{ deltaMode: WheelEvent.DOM_DELTA_LINE, deltaX: 3 }, 72],
+      [{ deltaMode: WheelEvent.DOM_DELTA_PAGE, deltaY: 1 }, viewport.clientWidth],
+      [{ deltaMode: WheelEvent.DOM_DELTA_PAGE, deltaX: 1 }, viewport.clientWidth],
+    ]) {
+      viewport.scrollLeft = 0;
+      assert.ok(wheel(options).defaultPrevented);
+      assert.ok(Math.abs(viewport.scrollLeft - distance) <= 1, JSON.stringify(options));
+    }
+    wheel({ deltaMode: WheelEvent.DOM_DELTA_LINE, deltaX: -1 });
+    assert.ok(Math.abs(viewport.scrollLeft - (viewport.clientWidth - 24)) <= 1);
+  });
+
+  it("respects already handled, native and zoom wheel events", async () => {
+    const { viewport, tile, wheel } = await scrollableStrip();
+    tile.addEventListener("wheel", (event) => event.preventDefault(), { once: true });
+    assert.ok(wheel({ deltaY: 80 }).defaultPrevented);
+    assert.equal(viewport.scrollLeft, 0);
+    for (const options of [
+      { ctrlKey: true, deltaY: 80 },
+      { metaKey: true, deltaX: 80 },
+      { cancelable: false, deltaX: 30 },
+      { deltaZ: 80 },
+    ]) {
+      assert.equal(wheel(options).defaultPrevented, false);
+      assert.equal(viewport.scrollLeft, 0);
+    }
+    view.controlOverflow.close();
+    assert.equal(wheel({ deltaY: 80 }).defaultPrevented, false);
+    assert.equal(viewport.scrollLeft, 0);
+  });
+
+  it("accumulates subpixel movement and reverses without overshooting the strip", async () => {
+    const { viewport, wheel } = await scrollableStrip();
+    const fraction = 0.25 / window.devicePixelRatio;
+    for (let i = 0; i < 16; i++) wheel({ deltaY: -fraction });
+    for (let i = 0; i < 16; i++) wheel({ deltaY: fraction });
+    assert.ok(Math.abs(viewport.scrollLeft - 16 * fraction) <= 0.5 / window.devicePixelRatio);
+    for (let i = 0; i < 16; i++) wheel({ deltaX: -fraction });
+    assert.equal(viewport.scrollLeft, 0);
+  });
+
+  it("uses the new offset after another control scrolls the strip", async () => {
+    const { viewport, wheel } = await scrollableStrip();
+    wheel({ deltaY: 24 });
+    viewport.scrollLeft = 120;
+    wheel({ deltaY: -24 });
+    assert.ok(Math.abs(viewport.scrollLeft - 96) <= 1);
+    view.controlOverflow.close();
+    view.controlOverflow.open();
+    wheel({ deltaX: 24 });
+    assert.ok(Math.abs(viewport.scrollLeft - 24) <= 1);
+  });
+
+  it("preserves horizontal direction on a right-to-left strip", async () => {
+    const { viewport, wheel } = await scrollableStrip();
+    viewport.style.direction = "rtl";
+    wheel({ deltaY: 48 });
+    assert.ok(Math.abs(viewport.scrollLeft + 48) <= 1);
+    wheel({ deltaX: 24 });
+    assert.ok(Math.abs(viewport.scrollLeft + 24) <= 1);
+  });
+
   it("keeps shared scrollbar chrome out of the animated strip while retaining scrolling", async () => {
     createView({ width: 420 });
     addTiles(20);
