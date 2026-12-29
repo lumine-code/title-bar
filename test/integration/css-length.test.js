@@ -3,6 +3,21 @@ const assert = require("node:assert/strict");
 const resolveCSSLength = require("../../lib/css-length");
 
 describe("title-bar CSS lengths", () => {
+  it("uses a pixel gap without inserting a layout probe into the live bar", (t) => {
+    const element = document.createElement("div");
+    globalThis.attachToDOM(element);
+    t.after(() => element.remove());
+    const append = t.mock.method(element, "appendChild");
+    for (const [value, expected] of [
+      ["8px", 8],
+      [" 0.5px ", 0.5],
+      ["12PX", 12],
+    ]) {
+      assert.equal(resolveCSSLength(element, value, 4), expected);
+    }
+    assert.equal(append.mock.callCount(), 0);
+  });
+
   it("resolves em and calc lengths using the title bar's font size", () => {
     const element = document.createElement("div");
     element.style.fontSize = "20px";

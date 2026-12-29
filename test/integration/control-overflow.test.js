@@ -260,6 +260,35 @@ describe("Title bar control overflow", () => {
     );
   });
 
+  it("uses the final clipped title bounds for menu layout on the first frame", (t) => {
+    createView({ width: 740 });
+    addTiles(12);
+    view.chrome.setTitle("Long descriptive project title ".repeat(20));
+    const menu = view.getMenuBar();
+    const available = t.mock.method(menu, "layout");
+    view.layout();
+    const bounds = view.titleElement.getBoundingClientRect();
+    const expected = Math.floor(bounds.left - menu.element.getBoundingClientRect().left - 8);
+    assert.ok(expected > 0);
+    assert.equal(available.mock.calls.at(-1).arguments[0], expected);
+    const visibility = view.titleElement.style.visibility;
+    view.layout();
+    assert.equal(view.titleElement.style.visibility, visibility);
+    assert.equal(available.mock.calls.at(-1).arguments[0], expected);
+  });
+
+  it("does not remeasure the menu when only a tile's icon state changes", async (t) => {
+    createView({ width: 900 });
+    const tile = addTiles(1)[0].getItem();
+    view.layout();
+    await Promise.resolve();
+    const schedule = t.mock.method(view.controlOverflow, "scheduleLayout");
+    tile.textContent = "2";
+    tile.setAttribute("aria-pressed", "true");
+    await Promise.resolve();
+    assert.equal(schedule.mock.callCount(), 0);
+  });
+
   it("allows scrolling all controls in an exceptionally narrow window", async () => {
     createView({ width: 420 });
     addTiles(20);
