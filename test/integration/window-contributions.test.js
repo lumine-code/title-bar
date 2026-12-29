@@ -35,6 +35,9 @@ describe("Title bar window contributions", () => {
     for (const window of workspace.getWindows()) {
       assert.equal(window.getElement().querySelectorAll(".title-bar").length, 1);
       assert.equal(window.getElement().querySelector(".attach-window"), null);
+      const image = window.getElement().querySelector(".app-icon img");
+      await image.decode();
+      assert.ok(image.naturalWidth > 0);
     }
     const attachWindowResult = workspace.getMainWindow();
     const attach = t.mock.method(workspace, "attachWindow", async () => attachWindowResult);
