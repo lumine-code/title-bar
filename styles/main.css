@@ -371,7 +371,7 @@
       position: relative;
       width: 20px;
       background-color: transparent;
-      transition: all var(--title-bar-transition-slow) ease;
+      transition: color var(--title-bar-transition-slow) ease;
 
       svg {
         display: none;
